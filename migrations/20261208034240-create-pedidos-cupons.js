@@ -41,9 +41,15 @@ module.exports = {
         defaultValue: Sequelize.fn('NOW'),
       },
     });
+
+    await queryInterface.addIndex('pedidos_cupons', ['pedido_id', 'cupom_id'], {
+      unique: true,
+      name: 'pedidos_cupons_pedido_id_cupom_id_unique',
+    })
   },
 
   async down(queryInterface, Sequelize) {
+    await queryInterface.removeIndex('pedidos_cupons', 'pedidos_cupons_pedido_id_cupom_id_unique');
     await queryInterface.dropTable('pedidos_cupons');
   },
 };

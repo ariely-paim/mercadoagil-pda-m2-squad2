@@ -25,7 +25,7 @@ module.exports = {
         defaultValue: 0,
       },
       validade: {
-        type: Sequelize.DATE,
+        type: Sequelize.DATEONLY,
         allowNull: false,
       },
       valor_minimo: {
