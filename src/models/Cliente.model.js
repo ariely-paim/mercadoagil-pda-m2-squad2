@@ -7,7 +7,7 @@ export const Cliente = sequelize.define(
     id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
     usuario_id: { type: DataTypes.INTEGER, allowNull: false, unique: true },
     nome: { type: DataTypes.STRING, allowNull: false },
-    cpf: { type: DataTypes.STRING(14), allowNull: false, unique: true },
+    cpf: { type: DataTypes.STRING(11), allowNull: false, unique: true },
     regiao: { type: DataTypes.ENUM('Norte', 'Nordeste', 'Centro-Oeste', 'Sudeste', 'Sul'), allowNull: false },
   },
   {
