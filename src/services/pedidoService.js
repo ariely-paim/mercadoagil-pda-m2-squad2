@@ -226,8 +226,18 @@ async function executarConfirmacao(pedidoId, usuario, opcoes = {}) {
 }
 
 // POST /pedidos/:id/confirmar  (versão da issue #15, SEM transação)
-export function confirmarPedido(pedidoId, usuario) {
-  return executarConfirmacao(pedidoId, usuario);
+// POST /pedidos/:id/confirmar  (issue #23: tudo dentro de uma transação)
+export async function confirmarPedido(pedidoId, usuario) {
+  const t = await sequelize.transaction();
+  try {
+    // lock: FOR UPDATE no pedido e nos produtos até o commit (duas confirmações ao mesmo tempo não furam o estoque).
+    const resultado = await executarConfirmacao(pedidoId, usuario, { transaction: t, lock: t.LOCK.UPDATE });
+    await t.commit();
+    return resultado;
+  } catch (erro) {
+    if (!t.finished) await t.rollback(); // qualquer falha desfaz 100% (estoque e status)
+    throw erro;
+  }
 }
 
 // POST /pedidos/:id/cancelar
