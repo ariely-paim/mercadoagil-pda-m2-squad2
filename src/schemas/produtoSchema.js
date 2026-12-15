@@ -18,3 +18,9 @@ export const produtoSchema = z.object({
     .nonnegative('O estoque não pode ser negativo.')
     .default(0),
 });
+// Versão para PUT: todos os campos viram opcionais, mas o corpo não pode vir vazio.
+export const produtoUpdateSchema = produtoSchema
+  .partial()
+  .refine((dados) => Object.keys(dados).length > 0, {
+    message: 'Informe pelo menos um campo para atualizar.',
+  });
