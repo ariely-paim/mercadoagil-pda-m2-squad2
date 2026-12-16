@@ -7,10 +7,21 @@ import {
   FRETE_TAXA_REGIAO_CENTAVOS,
   STATUS,
 } from '../config/regras.js';
-import { Categoria, Cliente, Cupom, ItemPedido, Pedido, Produto } from '../models/index.js';
+import {
+  Categoria,
+  Cliente,
+  Cupom,
+  ItemPedido,
+  Pedido,
+  Produto,
+} from '../models/index.js';
 import { percentualDe, reaisParaCentavos } from '../utils/dinheiro.js';
 import { ErroNegocio } from '../utils/respostas.js';
-import { calcularDescontos, revalidarCupons } from './cupomService.js';
+import {
+  calcularDescontos,
+  revalidarCupons,
+  validarNovoCupom,
+} from './cupomService.js';
 
 const INCLUDES = [
   { model: ItemPedido, as: 'itens', include: [{ model: Produto, as: 'produto', attributes: ['nome'] }] },
@@ -126,46 +137,103 @@ function criarErro(mensagem, status) {
 /**
  * Aplica um cupom de desconto a um pedido.
  */
-export async function aplicarCupomAoPedido(pedidoId, codigoCupom, usuario) {
-  // 1. Busca o pedido (Retorna 404 se não for encontrado)
-  const pedido = await buscarPedidoPorId(pedidoId);
-  if (!pedido) {
-    throw criarErro("Pedido não encontrado", 404);
+export async function aplicarCupomAoPedido(
+  pedidoId,
+  codigoCupom,
+  usuario,
+) {
+  const transaction = await sequelize.transaction();
+
+  try {
+    const id = Number(pedidoId);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new ErroNegocio('Pedido inválido.', 400);
+    }
+
+    const codigo = String(codigoCupom ?? '')
+      .trim()
+      .toUpperCase();
+
+    if (!codigo) {
+      throw new ErroNegocio('Informe o código do cupom.', 400);
+    }
+
+    const pedido = await Pedido.findByPk(id, {
+      include: [
+        {
+          model: ItemPedido,
+          as: 'itens',
+        },
+        {
+          model: Cupom,
+          as: 'cupons',
+        },
+      ],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    if (!pedido) {
+      throw new ErroNegocio('Pedido não encontrado.', 404);
+    }
+
+    if (pedido.status !== 'aberto') {
+      throw new ErroNegocio(
+        'Só é possível aplicar cupons em pedidos abertos.',
+        400,
+      );
+    }
+
+    if (usuario.papel !== 'admin') {
+      const cliente = await Cliente.findOne({
+        where: {
+          usuario_id: usuario.id,
+        },
+        transaction,
+      });
+
+      if (!cliente || Number(cliente.id) !== Number(pedido.cliente_id)) {
+        throw new ErroNegocio(
+          'Você não tem permissão para alterar este pedido.',
+          403,
+        );
+      }
+    }
+
+    const cupom = await Cupom.findOne({
+      where: {
+        codigo,
+      },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+
+    if (!cupom) {
+      throw new ErroNegocio('Cupom não encontrado.', 404);
+    }
+
+    const subtotalCentavos = Math.round(
+      Number(pedido.subtotal) * 100,
+    );
+
+    validarNovoCupom({
+      cupom,
+      cuponsAplicados: pedido.cupons,
+      subtotalCentavos,
+    });
+
+    await pedido.addCupom(cupom, {
+      transaction,
+    });
+
+    await transaction.commit();
+
+    return buscarPedido(id, usuario);
+  } catch (erro) {
+    await transaction.rollback();
+    throw erro;
   }
-
-  // 2. Valida autorização: 403 se o usuário não for o dono do pedido e nem ADMIN
-  const donoId = pedido.clienteId || pedido.usuarioId;
-  const ehDono = usuario && usuario.id === donoId;
-  const ehAdmin = usuario && (usuario.tipo === 'ADMIN' || usuario.role === 'ADMIN');
-
-  if (!ehDono && !ehAdmin) {
-    throw criarErro("Acesso negado: você não possui permissão para alterar este pedido", 403);
-  }
-
-  // 3. Busca o cupom pelo código (Retorna 404 se não existir)
-  const cupom = await buscarCupomPorCodigo(codigoCupom);
-  if (!cupom) {
-    throw criarErro("Cupom não encontrado ou inválido", 404);
-  }
-
-  // 4. Regras de negócio do cupom (Retorna 409 em caso de conflitos)
-  if (pedido.cupomAplicado || pedido.cupomId) {
-    throw criarErro("O pedido já possui um cupom aplicado", 409);
-  }
-
-  if (cupom.ativo === false || (cupom.validade && new Date(cupom.validade) < new Date())) {
-    throw criarErro("O cupom informado está expirado ou inativo", 409);
-  }
-
-  if (cupom.valorMinimo && pedido.valorSubtotal < cupom.valorMinimo) {
-    throw criarErro("O valor do pedido não atinge o requisito mínimo para este cupom", 409);
-  }
-
-  // 5. Aplica o cupom e atualiza o pedido
-  pedido.cupomAplicado = cupom.codigo;
-  const pedidoAtualizado = await salvarPedido(pedido);
-
-  return pedidoAtualizado;
 }
 
 // Funções auxiliares de integração com o banco de dados (Ajuste com seus Models/Sequelize)
