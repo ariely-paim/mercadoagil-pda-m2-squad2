@@ -1,355 +1,238 @@
-# 🛒 MercadoÁgil — Microsserviço de Pedidos
+# MercadoÁgil 2.0 — API REST de Marketplace e Pedidos
 
-> Projeto Final do **Módulo 1 · Back-end com JavaScript e Node.js**
-> Desenvolvido em SQUAD · Entrega: 28/10/2026
+Projeto Final do **Módulo 2 · Banco de Dados e APIs REST com Node.js**, desenvolvido como evolução do projeto herdado do Módulo 1.
 
-O **MercadoÁgil** é um marketplace em que vários vendedores anunciam produtos e vários clientes compram. Este repositório contém o **serviço de pedidos**: ele recebe o "quero comprar isso", confere o estoque, aplica cupons, calcula frete, tributos e comissão, e responde com o resultado. Também gera os relatórios financeiros e o repasse aos vendedores.
-
-Feito em **JavaScript puro**, com **Node.js**, **ES Modules**, **Programação Orientada a Objetos** e validação com **Zod**. Tem um menu interativo no terminal e, como extra, uma interface web.
+O **MercadoÁgil 2.0** transforma um serviço de pedidos que rodava apenas no terminal e em memória em uma **API REST** completa com persistência em banco relacional (**PostgreSQL** / **PGlite** via **Sequelize**), regras de negócio na camada de serviço, autenticação com **JWT**, autorização por papéis (`cliente`, `vendedor` e `admin`), relatórios financeiros em **SQL**, documentação interativa com **Swagger** (`/docs`) e publicação em produção no **Render** com banco PostgreSQL persistente.
 
 ---
 
-## 📑 Sumário
+## Sumário
 
-- [O problema que resolvemos](#-o-problema-que-resolvemos)
-- [Como instalar e rodar](#-como-instalar-e-rodar)
-- [Testando o exemplo do enunciado](#-testando-o-exemplo-do-enunciado)
-- [Regras de negócio](#-regras-de-negócio)
-- [Resposta do serviço](#-resposta-do-serviço)
-- [Estrutura de pastas](#-estrutura-de-pastas)
-- [Classes e responsabilidades](#-classes-e-responsabilidades)
-- [Validação com Zod](#-validação-com-zod)
-- [Relatórios](#-relatórios)
-- [Testes automáticos](#-testes-automáticos)
-- [Integração com IA (Gemini)](#-integração-com-ia-gemini)
-- [Interface web (extra)](#-interface-web-extra)
-- [Decisões do SQUAD](#-decisões-do-squad)
-- [Quem fez o quê](#-quem-fez-o-quê)
-- [Prints do terminal](#-prints-do-terminal)
+- [Links da aplicação (Deploy e Docs)](#links-da-aplicação-deploy-e-docs)
+- [Créditos ao SQUAD original e projeto herdado](#créditos-ao-squad-original-e-projeto-herdado)
+- [Problemas resolvidos e regras de negócio](#problemas-resolvidos-e-regras-de-negócio)
+- [Modelagem de dados (DER) e Normalização (3FN)](#modelagem-de-dados-der-e-normalização-3fn)
+- [Decisões técnicas e arquiteturais do SQUAD](#decisões-técnicas-e-arquiteturais-do-squad)
+- [Variáveis de ambiente (.env.example)](#variáveis-de-ambiente-envexample)
+- [Como rodar localmente do zero](#como-rodar-localmente-do-zero)
+- [Como publicar em produção (Deploy no Render)](#como-publicar-em-produção-deploy-no-render)
+- [Autenticação e controle de acesso](#autenticação-e-controle-de-acesso)
+- [Rotas principais e relatórios SQL](#rotas-principais-e-relatórios-sql)
+- [Estrutura de pastas](#estrutura-de-pastas)
+- [Extras e base herdada](#extras-e-base-herdada)
+- [Quem fez o quê](#quem-fez-o-quê)
 
 ---
 
-## 🎯 O problema que resolvemos
+## Links da aplicação (Deploy e Docs)
 
-A equipe do MercadoÁgil registrava os pedidos numa planilha, e os mesmos erros se repetiam toda semana. Cada problema virou uma regra do sistema:
+- **API em produção (Render):** `https://mercadoagilm2-api.onrender.com`
+- **Documentação interativa (Swagger):** `https://mercadoagilm2-api.onrender.com/docs` (localmente: `http://localhost:3000/docs`)
+- **Healthcheck:** `GET https://mercadoagilm2-api.onrender.com/health`
 
-| Problema na planilha | Como o sistema resolve |
-|---|---|
-| Cupons aplicados errados (somados quando não podia, vencido aceito) | Validade, valor mínimo, limite de 2 cupons, cumulatividade e teto de 30% são checados em código |
-| Pedido confirmado sem estoque | Estoque **tudo ou nada**: se faltar qualquer item, nada é confirmado e todos os que faltam são listados |
-| Frete calculado "no olho" | Frete por região + unidades, com regra de frete grátis |
-| Repasse ao vendedor feito na mão | Comissão por categoria e repasse por vendedor calculados automaticamente |
-| Ninguém sabe quanto o marketplace faturou | Relatórios financeiros com somente pedidos confirmados |
-| CPF dos clientes aparecendo em qualquer tela | O CPF nunca sai nas respostas (LGPD) |
+> **Validação ponta a ponta (Render + Swagger):** As migrations foram executadas no ambiente publicado com banco PostgreSQL persistente e todos os fluxos completos — incluindo registro, login JWT, criação do pedido de exemplo de R$ 193,00, aplicação de cupons, confirmação com baixa de estoque, consulta de repasse e recusa de acesso (`403 Forbidden`) — foram testados e validados diretamente pelo Swagger em produção (`https://mercadoagilm2-api.onrender.com/docs`), além da validação local limpa do zero.
 
 ---
 
-## ▶️ Como instalar e rodar
+## Créditos ao SQUAD original e projeto herdado
 
-**Requisito:** [Node.js](https://nodejs.org) versão **20 ou superior** (confira com `node -v`).
+Este repositório é um **fork** do projeto desenvolvido no Módulo 1 por outro SQUAD, mantendo todo o histórico original de commits e registrando a evolução incremental do código:
+
+- **SQUAD original (Módulo 1):** `https://github.com/CleisonMendes/mercado-agil-pda-t3.git`
+- **Diagnóstico técnico (`docs/diagnostico.md`):** antes de alterar o código herdado, executamos o projeto recebido e rodamos o pedido de exemplo de R$ 193,00, documentando o que já funcionava, os problemas encontrados e o que foi mantido, corrigido ou reescrito (com issues associadas no GitHub).
+
+---
+
+## Problemas resolvidos e regras de negócio
+
+| Cenário / Problema | Solução implementada | Impacto no Marketplace |
+|---|---|---|
+| Dados perdidos ao reiniciar | Persistência em **PostgreSQL** via **Sequelize** com migrations versionadas (`db:migrate`) | Pedidos, produtos e usuários permanecem salvos entre reinicializações e deploys |
+| Acesso irrestrito e senhas expostas | Autenticação **JWT**, senhas cifradas com **bcryptjs**, controle por papéis e filtro de campos sensíveis | Proteção contra acesso indevido e não exposição de CPF ou senha nas respostas |
+| Estoque inconsistente | Conferência **tudo ou nada** dentro de `sequelize.transaction` ao confirmar e devolução ao cancelar | Evita venda de itens indisponíveis e garante integridade atômica no banco |
+| Cupons fora da regra | Validação de validade, valor mínimo, limite de 2 cupons, cumulatividade, ordem de aplicação e teto de 30% | Impede descontos indevidos ou totais negativos |
+| Relatórios calculados em memória | 4 consultas SQL agregadas (`JOIN`, `SUM`, `COUNT`, `GROUP BY`) executadas direto no banco (`docs/queries.sql`) | Escalabilidade e precisão no cálculo de faturamento, categorias, repasse e top produtos |
+| Falta de documentação externa | Documentação interativa **Swagger** em `/docs` com exemplos, códigos de erro e botão `Authorize` | Facilita o consumo da API pelo front-end, app mobile e testes ponta a ponta |
+
+### Resumo das regras financeiras e de pedido
+- **Frete:** taxa fixa por região (`Norte`: R$ 35,00; `Nordeste`: R$ 25,00; `Centro-Oeste`: R$ 30,00; `Sudeste`: R$ 20,00; `Sul`: R$ 22,00) + R$ 1,50 por unidade; grátis quando o valor após descontos atinge R$ 300,00 ou com cupom de frete.
+- **Ordem e teto de cupons:** primeiro percentuais, depois fixos e por último frete, limitados a no máximo 2 cupons por pedido (sem repetir) e teto total de 30% de desconto sobre o subtotal.
+- **Tributos e comissão:** tributos aproximados são informativos; comissão por categoria incide sobre os itens antes dos descontos, garantindo que cupons e frete não reduzam o repasse do vendedor (`repasse = soma dos itens - comissão`).
+
+---
+
+## Modelagem de dados (DER) e Normalização (3FN)
+
+![Diagrama Entidade-Relacionamento](docs/DER.png)
+
+### Normalização até a Terceira Forma Normal (3FN)
+
+O banco relacional foi modelado com **9 tabelas** (`usuarios`, `clientes`, `vendedores`, `categorias`, `produtos`, `pedidos`, `cupons`, `itens_pedido` e `pedidos_cupons`) seguindo até a **Terceira Forma Normal (3FN)** e contemplando relacionamentos **1:1** (`usuarios` com `clientes` e `vendedores`), **1:N** (`clientes` -> `pedidos`, `vendedores` -> `produtos`, `categorias` -> `produtos`) e **N:N** (`pedidos` <-> `produtos` via `itens_pedido` e `pedidos` <-> `cupons` via `pedidos_cupons`). Na **1FN**, os campos são atômicos e múltiplos itens ou cupons por pedido ficam isolados em tabelas intermediárias; na **2FN**, todos os atributos não-chave dependem integralmente da chave primária de cada tabela; e na **3FN**, eliminamos dependências transitivas ao manter `categorias` como uma tabela própria (com `nome`, `aliquota` e `comissao`), em vez de repetir texto e regras da categoria em cada linha de `produtos` — o que evita redundância e anomalias de atualização caso uma alíquota ou comissão seja alterada. Além disso, `itens_pedido` armazena `preco_unitario` no momento da compra para preservar o histórico financeiro exato daquele pedido mesmo que o preço do produto seja atualizado posteriormente no catálogo, enquanto os consolidados financeiros são calculados sob demanda via SQL apenas sobre pedidos confirmados.
+
+---
+
+## Decisões técnicas e arquiteturais do SQUAD
+
+- **Banco de dados (`docs/decisoes-banco.md`):** análise comparativa entre **banco relacional** (escolhido para o núcleo transacional pela consistência ACID, chaves estrangeiras e agregações SQL), **NoSQL orientado a documentos** (adequado para avaliações e comentários de produtos com estrutura flexível) e **busca semântica** (adequada para busca textual por descrição e similaridade de catálogo).
+- **Migrations reversíveis em vez de `sync()`:** todas as tabelas e restrições (`UNIQUE`, `NOT NULL`, `FOREIGN KEY`) são criadas por migrations com `up` e `down`, garantindo reprodutibilidade entre desenvolvimento e produção.
+- **PGlite local + PostgreSQL no Render:** uso do PGlite no ambiente de desenvolvimento para evitar dependências externas na máquina dos integrantes e PostgreSQL gerenciado no Render para persistência real em produção.
+- **Validação centralizada com Zod:** schemas reutilizáveis validam corpo e parâmetros das rotas antes de chegarem aos controladores, retornando status `400` no formato padronizado `{ "erros": [...] }`.
+
+---
+
+## Variáveis de ambiente (`.env.example`)
+
+Copie o arquivo `.env.example` para `.env` na raiz do projeto e preencha os valores:
+
+```env
+PORT=3000
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5544/postgres
+DB_LOCAL=pglite
+JWT_SECRET=sua-chave-secreta-fixa-para-assinar-jwt
+GEMINI_API_KEY=sua_chave_opcional_do_gemini
+```
+
+| Variável | Obrigatória | Finalidade |
+|---|---|---|
+| `PORT` | Não | Porta HTTP do servidor Express (padrão `3000`) |
+| `DATABASE_URL` | Sim | String de conexão do PostgreSQL (local PGlite ou Render) |
+| `DB_LOCAL` | Não | Define `pglite` no ambiente local para usar pool de 1 conexão sem SSL |
+| `JWT_SECRET` | Sim | Chave secreta usada para assinar e validar tokens JWT |
+| `GEMINI_API_KEY` | Não | Chave opcional para recursos auxiliares de IA com Google Gemini |
+
+---
+
+## Como rodar localmente do zero
+
+**Pré-requisito:** Node.js **20 ou superior**.
 
 ```bash
-# 1. Instale a dependência (Zod)
+# 1. Instale as dependências
 npm install
 
-# 2. Rode o menu no terminal
-npm start
+# 2. Crie o .env a partir do .env.example e defina o JWT_SECRET
+cp .env.example .env
 
-# 3. (opcional) Rode a interface web em http://localhost:3000
-npm run web
+# 3. Suba o banco local PGlite (porta 5544) e mantenha esse terminal aberto
+npm run db:start
 
-# 4. (opcional) Rode os testes automáticos
-npm test
+# 4. Em outro terminal, execute as migrations e os seeders
+npx sequelize-cli db:migrate
+npx sequelize-cli db:seed:all
+
+# 5. Inicie a API
+npm run api
 ```
 
-Ao iniciar, o sistema carrega os dados de exemplo de `src/data/seed.js`: **3 clientes, 3 vendedores, 8 produtos** (eletrônicos, livros, alimentos e casa) e **4 cupons** com validade futura. Tudo fica **em memória**: ao reiniciar, volta ao estado inicial.
+Após iniciar:
+- **API local:** `http://localhost:3000`
+- **Swagger local:** `http://localhost:3000/docs`
+
+Para testar o reset limpo do banco local do zero:
+```bash
+# Pare o db:start, apague a pasta ./pgdata e rode novamente:
+npm run db:start
+npx sequelize-cli db:migrate
+npx sequelize-cli db:seed:all
+```
 
 ---
 
-## 🧪 Testando o exemplo do enunciado
+## Como publicar em produção (Deploy no Render)
 
-Uma cliente do **Nordeste** compra 1 **Mouse** (eletrônicos, R$ 120,00, vendedor TechBahia) e 1 **Livro de JavaScript** (livros, R$ 80,00, vendedor Livraria Sol), usando os cupons `BEMVINDO10` e `PDA15`.
-
-**No menu do terminal:** `5` Pedidos → `1` Criar pedido (cliente `1`, Ana Souza) → `2` Adicionar item (`Mouse`, 1) e (`Livro de JavaScript`, 1) → `4` Aplicar cupom (`BEMVINDO10`) e (`PDA15`) → `6` Ver resumo.
-
-```
-Subtotal                              R$ 200,00
-(-) BEMVINDO10: 10% de R$ 200,00    - R$  20,00
-(-) PDA15: desconto fixo            - R$  15,00
-(+) Frete: R$ 25,00 + 2 x R$ 1,50   + R$  28,00
-TOTAL                                 R$ 193,00
-
-Desconto total: R$ 35,00 (dentro do teto de 30% = R$ 60,00)
-Tributos aproximados: 12% x 120,00 + 0% x 80,00 = R$ 14,40
-
-Repasse:
-TechBahia     R$ 120,00 - comissão 8% (R$ 9,60)   = R$ 110,40
-Livraria Sol  R$  80,00 - comissão 15% (R$ 12,00) = R$  68,00
-Comissão total do marketplace: R$ 21,60
-```
-
-Esse exemplo também é um **teste automático** (`tests/marketplace.test.js`). Sempre que mexermos nas regras de cupom, frete ou comissão, rodamos `npm test`.
+1. Crie uma instância de **PostgreSQL** no painel do Render e copie a **Database URL**.
+2. Crie um **Web Service** conectado ao repositório fork no GitHub.
+3. Configure as variáveis de ambiente no painel do Render:
+   - `DATABASE_URL` = URL do banco PostgreSQL criado no Render (não defina `DB_LOCAL=pglite` em produção).
+   - `JWT_SECRET` = chave secreta forte e fixa.
+   - `GEMINI_API_KEY` = opcional.
+4. Configure os comandos de build e inicialização para que as migrations sejam aplicadas antes de subir o servidor:
+   - **Build Command:** `npm install`
+   - **Start Command:** `npx sequelize-cli db:migrate && node index.js`
+5. Após o deploy concluir, valide `GET /health` e execute os testes ponta a ponta via `/docs`.
 
 ---
 
-## 📐 Regras de negócio
+## Autenticação e controle de acesso
 
-Todas as constantes (frete, alíquotas, comissões, teto de desconto, limite de cupons) ficam em **`src/config/regras.js`**, um só lugar para alterar.
+- **Registro e Login:** `POST /auth/registro` cria usuários `cliente` ou `vendedor` (nunca `admin`) com senha cifrada via `bcryptjs`. `POST /auth/login` valida as credenciais e devolve um token JWT com prazo de expiração.
+- **Uso do token:** envie o cabeçalho `Authorization: Bearer <token>` (ou utilize o botão **Authorize** no `/docs`).
+- **Status HTTP padronizados:** `200` (sucesso), `201` (criado), `400` (validação Zod), `401` (sem token ou token inválido/expirado), `403` (sem permissão para o papel ou recurso de outro usuário), `404` (recurso não encontrado) e `409` (conflito de regra de negócio).
+- **Proteção de dados:** CPF e senha nunca são retornados nas respostas da API.
 
-### Estoque: tudo ou nada
-- Ao confirmar, o pedido verifica **todos os itens de uma vez**.
-- Se faltar qualquer item, **nada é confirmado e nada sai do estoque**. A mensagem lista **todos** os itens que faltaram: `Estoque insuficiente: Mouse (pedido 3, disponível 1)`.
-- Pedido confirmado dá baixa no estoque. Pedido confirmado e depois cancelado **devolve** os itens.
-- **Status:** `aberto` → `confirmado` → `cancelado`. Itens e cupons só podem ser alterados enquanto o pedido está **aberto**.
+---
 
-### Cupons
-O cupom é do marketplace e vale para o pedido inteiro.
+## Rotas principais e relatórios SQL
 
-| Tipo | O que faz | Exemplo |
+| Recurso / Rota | Acesso | Descrição |
 |---|---|---|
-| `percentual` | Tira uma porcentagem | `BEMVINDO10` → 10% |
-| `fixo` | Tira um valor em reais | `PDA15` → R$ 15,00 |
-| `frete` | Zera o frete | `FRETEZERO` |
+| `GET /health` | Público | Verifica se a API está no ar |
+| `POST /auth/registro` e `POST /auth/login` | Público | Cadastro (`cliente`/`vendedor`) e autenticação JWT |
+| `GET /produtos` e `GET /produtos/:id` | Público | Listagem (com paginação e filtros) e consulta de produto |
+| `POST`, `PUT`, `DELETE /produtos` | `vendedor` (dono) | Criação, edição e remoção de produtos próprios |
+| `POST`, `GET`, `DELETE /cupons` | `admin` | Gestão de cupons do marketplace |
+| `POST /pedidos` | `cliente` | Criação de pedido aberto com itens |
+| `GET /pedidos` e `GET /pedidos/:id` | `cliente` (próprios) / `admin` (todos) | Consulta de pedidos |
+| `POST /pedidos/:id/cupons` | `cliente` (dono) | Aplicação de cupons no pedido aberto |
+| `POST /pedidos/:id/confirmar` e `/cancelar` | `cliente` (dono) | Confirmação atômica (estoque tudo ou nada) e cancelamento |
+| `GET /relatorios/faturamento` | `admin` | Faturamento total, quantidade de pedidos confirmados e ticket médio |
+| `GET /relatorios/por-categoria` | `admin` | Valor total dos itens por categoria antes dos descontos |
+| `GET /relatorios/repasse` | `vendedor` (próprio) / `admin` (todos) | Valor bruto, comissão e repasse líquido por vendedor |
+| `GET /relatorios/top-produtos` | Autenticado | Top 3 produtos mais vendidos em pedidos confirmados |
 
-Recusamos: cupom **vencido** (mesmo que fosse válido quando foi cadastrado), subtotal **abaixo do mínimo**, cupom **repetido**, **mais de 2** cupons e cupom **não cumulativo** combinado com outro (nos dois sentidos).
-
-#### Ordem de aplicação dos descontos
-1. **Percentuais** primeiro. Se houver mais de um, cada percentual incide sobre o valor que **restou** após os descontos anteriores.
-2. **Fixos** depois.
-3. **Frete** por último: zera o frete e não conta no teto, pois não reduz o valor dos itens.
-
-**Teto:** a soma dos descontos **nunca passa de 30% do subtotal**, e o total nunca fica negativo. Quando o teto corta um desconto, o resumo avisa (`limitado pelo teto de 30%`).
-
-### Frete dinâmico
-`frete = taxa da região + R$ 1,50 × unidades do pedido` (um só por pedido, mesmo com vendedores diferentes).
-
-| Região | Norte | Nordeste | Centro-Oeste | Sudeste | Sul |
-|---|---|---|---|---|---|
-| Taxa | R$ 35,00 | R$ 25,00 | R$ 30,00 | R$ 20,00 | R$ 22,00 |
-
-**Frete grátis** quando o valor **já com os descontos** é de R$ 300,00 ou mais, ou quando o pedido usa um cupom do tipo frete.
-
-### Tributos aproximados (Lei 12.741/2012)
-Informativos: aparecem no resumo, mas **não somam no total**. Calculados sobre o valor dos itens, **antes dos descontos**.
-
-| Categoria | eletronicos | livros | alimentos | vestuario | casa |
-|---|---|---|---|---|---|
-| Alíquota (fictícia) | 12% | 0% | 5% | 8% | 10% |
-
-### Comissão e repasse
-A comissão incide sobre o valor dos itens **antes dos descontos**. Cupom e frete são custo do marketplace e **não diminuem o repasse**.
-
-| Categoria | eletronicos | livros | alimentos | vestuario | casa |
-|---|---|---|---|---|---|
-| Comissão (fictícia) | 8% | 15% | 10% | 12% | 10% |
-
-`repasse do vendedor = soma dos itens dele − comissão desses itens`. Só pedidos **confirmados** geram repasse.
-
-### Outras decisões de regra
-- **Dinheiro em centavos inteiros** nos cálculos, convertido para reais só na resposta. Isso evita erros como `14.399999`.
-- **Foto do pedido:** ao adicionar um item, o pedido guarda nome, categoria, vendedor e preço daquele momento. Ao confirmar, o cálculo é congelado.
-- **Casos extremos tratados:** pedido vazio, cupom repetido, cancelar pedido já cancelado, excluir produto que está em pedido aberto, excluir vendedor que ainda tem produtos e excluir cliente com pedido aberto.
+As 4 consultas SQL dos relatórios estão documentadas e comentadas em **`docs/queries.sql`**.
 
 ---
 
-## 🧩 Resposta do serviço
+## Estrutura de pastas
 
-Um microsserviço **sempre responde**, mesmo quando algo dá errado. Todo método público do `Marketplace` devolve um objeto em vez de quebrar o programa:
-
-```js
-// deu certo
-{ ok: true, dados: { id: 7, total: 193 } }
-
-// deu errado: explica o que aconteceu
-{ ok: false, erros: ['Estoque insuficiente: Mouse (pedido 3, disponível 1)'] }
-```
-
-O menu (e a interface web) só **lê essa resposta e mostra na tela**. Quem decide é o serviço.
-
----
-
-## 🗂️ Estrutura de pastas
-
-```
+```text
 mercadoagil/
-├── index.js                  # ponto de entrada: carrega o seed e abre o menu
-├── package.json              # "type": "module"
-├── .gitignore                # ignora node_modules e .env
-├── .env.example              # modelo do .env (sem chave de verdade)
-├── README.md
+├── config/                  # Configuração de conexão para o sequelize-cli
+├── docs/
+│   ├── DER.png              # Diagrama Entidade-Relacionamento
+│   ├── decisoes-banco.md    # Comparativo Relacional vs. NoSQL vs. Busca Semântica
+│   ├── diagnostico.md       # Diagnóstico inicial do código herdado do M1
+│   └── queries.sql          # Consultas SQL comentadas dos 4 relatórios
+├── migrations/              # Migrations reversíveis (up/down)
+├── seeders/                 # Dados iniciais (admin, clientes, vendedores, produtos e cupons)
 ├── src/
-│   ├── models/               # uma classe por arquivo
-│   │   ├── Cliente.js
-│   │   ├── Vendedor.js
-│   │   ├── Produto.js
-│   │   ├── Estoque.js        # saldo privado (#): verifica, dá baixa e devolve
-│   │   ├── CupomDesconto.js  # sabe dizer se é válido
-│   │   └── Pedido.js         # orquestra itens, cupons, frete, tributos, comissão e status
-│   ├── schemas/              # validação com Zod
-│   │   ├── clienteSchema.js
-│   │   ├── vendedorSchema.js
-│   │   ├── produtoSchema.js
-│   │   └── cupomSchema.js
-│   ├── services/
-│   │   ├── Marketplace.js    # classe principal: cadastros, pedidos e relatórios
-│   │   ├── AssistenteIA.js   # extras com IA: descrição de produto e resumo do relatório
-│   │   ├── GeminiClient.js   # chamada à API do Gemini e tratamento de erros
-│   │   └── relatorios.js     # relatório financeiro (só pedidos confirmados)
-│   ├── config/
-│   │   ├── regras.js         # frete, alíquotas, comissões, teto de desconto
-│   │   └── env.js            # lê o .env (GEMINI_API_KEY)
-│   ├── utils/
-│   │   ├── dinheiro.js       # centavos, reais e formatação em R$
-│   │   ├── validadores.js    # CPF e CNPJ com dígitos verificadores
-│   │   └── respostas.js      # { ok, dados } / { ok, erros } e ErroNegocio
-│   ├── data/
-│   │   └── seed.js           # dados de exemplo
-│   ├── cli/                  # menu do terminal (só lê e mostra)
-│   │   ├── menu.js
-│   │   ├── entrada.js
-│   │   └── formatadores.js
-│   └── web/                  # interface web (extra)
-│       ├── servidor.js
-│       └── public/           # index.html, estilo.css, app.js
-└── tests/
-    ├── marketplace.test.js
-    └── ia.test.js
+│   ├── config/              # Instância do Sequelize (db.js) e regras financeiras
+│   ├── controllers/         # Camada HTTP (recebe requisição e devolve resposta)
+│   ├── middlewares/         # Log, autenticação JWT, autorização por papel, Zod e erros
+│   ├── models/              # Models e associações do Sequelize
+│   ├── routes/              # Definição das rotas por recurso
+│   ├── schemas/             # Schemas de validação com Zod
+│   ├── services/            # Regras de negócio (pedidos, cupons, produtos, relatórios, IA)
+│   └── swagger/             # Especificação OpenAPI / Swagger UI
+├── tests/                   # Testes automatizados
+├── .env.example             # Modelo de variáveis de ambiente
+├── .sequelizerc             # Caminhos do sequelize-cli
+├── index.js                 # Ponto de entrada da aplicação
+└── package.json
 ```
 
 ---
 
-## 🏛️ Classes e responsabilidades
+## Extras e base herdada
 
-| Classe | Responsabilidade |
-|---|---|
-| `Cliente` | Nome, e-mail, CPF e região de entrega |
-| `Vendedor` | Nome da loja, CNPJ e e-mail; dono dos produtos que anuncia |
-| `Produto` | Id, nome, preço, categoria e o vendedor que o anuncia |
-| `Estoque` | Guarda a quantidade de cada produto (saldo privado). Verifica, dá baixa e devolve |
-| `CupomDesconto` | Código, tipo, valor, validade, valor mínimo e se é cumulativo. Sabe dizer se é válido |
-| `Pedido` | Orquestra as regras: itens, cupons, frete, tributos, total, comissão e status. O status e o estoque só mudam por métodos (`confirmar()`, `cancelar()`) |
-| `Marketplace` | Classe principal: guarda as listas, faz cadastros, cria pedidos e gera relatórios. O menu só conversa com ela |
-
-**Manipulação de dados:** as listas são processadas com `map`, `filter`, `find`, `findIndex` e `reduce` (sem `for`/`while` para dados; o único `while` é o laço que mantém o menu aberto). Usamos **spread** para criar listas e objetos novos sem alterar o original, **desestruturação** para ler dados e **rest** para tirar o CPF antes de devolver o cliente:
-
-```js
-const semCpf = ({ cpf, ...seguro }) => seguro;
-```
+- **Confirmação atômica com transação (`sequelize.transaction`):** a confirmação de pedidos (`POST /pedidos/:id/confirmar`) é executada dentro de uma transação do Sequelize com `commit` e `rollback` para garantir atomicidade na verificação e na baixa de estoque no PostgreSQL.
+- **Paginação e filtros em produtos (`GET /produtos`):** listagem implementada com `findAndCountAll`, `limit` e `offset` (`page` e `limit`), além de filtros por `categoria` e `busca` (com `Op.iLike`).
+- **Rate limiting nas rotas de autenticação:** middleware em memória em `src/middlewares/rateLimitMiddleware.js` aplicado a `/auth/registro` e `/auth/login` para limitar requisições por IP e retornar `429` quando o limite é excedido.
+- **Swagger interativo (`/docs`):** documentação completa da API utilizada também como ambiente de validação ponta a ponta em produção no Render.
+- **Recursos herdados do Módulo 1:** integração com Google Gemini (`ia-teste.js` / serviços de IA), CLI (`npm start`) e interface web (`npm run web`) preservados da base do projeto herdado.
 
 ---
 
-## ✅ Validação com Zod
+## Quem fez o quê
 
-Há schemas para **Cliente**, **Vendedor**, **Produto** e **CupomDesconto**, todos com `safeParse`. Um dado inválido devolve `{ ok: false, erros }` e **nunca derruba o programa**.
-
-Alguns `.refine()` usados:
-- **CPF** com dígitos verificadores;
-- **CNPJ** com dígitos verificadores;
-- **validade do cupom** precisa ser uma data futura;
-- preço com no máximo 2 casas decimais;
-- regras por tipo de cupom (percentual entre 1 e 100, fixo maior que zero).
-
-Também recusamos produto de vendedor que não existe e valores como `abc` em preço ou quantidade. As mensagens são em português e específicas para cada campo.
-
----
-
-## 📊 Relatórios
-
-Consideram **somente pedidos confirmados**:
-
-- faturamento total e quantidade de pedidos;
-- ticket médio;
-- valor dos itens por categoria (antes dos descontos);
-- repasse por vendedor (bruto, comissão e valor a repassar);
-- top 3 produtos mais vendidos (por quantidade);
-- totais de descontos concedidos, tributos e comissão.
-
----
-
-## 🧪 Testes automáticos
-
-```bash
-npm test
-```
-
-São **39 testes** (com `node:test`, sem dependências extras) que cobrem: o exemplo completo do enunciado, estoque tudo ou nada, cada regra de cupom (inclusive vencido e teto de 30%), frete por região e frete grátis, validação com Zod, proteção do CPF, exclusões bloqueadas, relatórios e entradas absurdas.
-
----
-
-## ✨ Integração com IA (Gemini)
-
-Duas funcionalidades extras usam a API gratuita do **Google Gemini** (via REST, sem pacotes novos):
-
-1. **Descrição de produto:** gera um texto de venda curto a partir do nome, da categoria e da loja.
-2. **Resumo do relatório:** explica o relatório financeiro em até 5 frases, só com os números reais.
-
-Ficam no menu **Produtos → Gerar descrição com IA** e **Resumo do relatório com IA** (e nos botões ✨ da interface web).
-
-### Como ativar
-1. Crie uma chave grátis em <https://aistudio.google.com/apikey>.
-2. Copie `.env.example` para **`.env`** (na raiz do projeto) e cole a chave:
-   ```
-   GEMINI_API_KEY=sua_chave_aqui
-   ```
-3. Reinicie (`npm start` ou `npm run web`). A mensagem `✨ IA (Gemini) configurada.` aparece na abertura.
-
-Opcional: `GEMINI_MODEL` troca o modelo (padrão `gemini-3.8-flash`). O plano gratuito tem **limite de uso**; se estourar, o sistema avisa em português e o resto continua funcionando. Sem chave, a IA só fica desligada.
-
-### Se a IA der erro
-Rode **`npm run ia:teste`**: ele mostra se o `.env` foi encontrado, o tamanho e o começo da chave (nunca ela inteira) e o **motivo real** devolvido pelo Google. Causas comuns:
-
-- **Chave copiada incompleta, com aspas ou espaço de sobra.** As chaves novas do AI Studio começam com `AQ.` (isso é normal e funciona), mas são longas: compare o tamanho mostrado com o da chave no AI Studio.
-- **`.env` na pasta errada ou com nome errado** (`.env.txt`). Ele precisa ficar ao lado do `package.json`.
-- **Variável do sistema com outra chave.** Ela vence a do `.env` (o sistema avisa na abertura).
-- **Chave revogada.** O Google desativa chaves vazadas (por exemplo, publicadas no GitHub ou coladas em chats). Crie outra no AI Studio.
-
-> 🔒 **A chave fica só no `.env`**, que está no `.gitignore`. **Nunca** coloque a chave no código nem suba o `.env` para o GitHub. Para o professor rodar, o `.env.example` mostra o formato.
->
-> 🔒 **Privacidade:** ao Gemini vão apenas nome, categoria e loja do produto e números agregados do relatório. **Nunca CPF, e-mail ou dados de clientes.** No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos (confira os termos), outro motivo para enviarmos só o necessário.
-
-A lógica fica em `src/services/GeminiClient.js` (chamada HTTP e tratamento de erros) e `src/services/AssistenteIA.js` (monta os pedidos e responde `{ ok, dados | erros }`). Os testes (`tests/ia.test.js`) usam um Gemini falso, então rodam sem internet e sem chave.
-
-## 🌐 Interface web (extra)
-
-Além do terminal, há uma interface em **HTML + CSS + JavaScript**, servida por um servidor feito só com `node:http` (sem frameworks):
-
-```bash
-npm run web      # http://localhost:3000
-```
-
-Ela usa **os mesmos métodos do `Marketplace`** do menu, sem duplicar nenhuma regra. Tem as abas Clientes, Vendedores, Produtos, Cupons, Pedidos e Relatórios. Para mudar a porta, defina a variável de ambiente `PORT`.
-
----
-
-## 💡 Decisões do SQUAD
-
-1. **Dinheiro em centavos inteiros** em todo o cálculo, para evitar erros de ponto flutuante.
-2. **Percentuais em sequência:** se houver dois cupons percentuais, o segundo incide sobre o valor que restou do primeiro (o enunciado não definia esse caso).
-3. **Cupom de frete fora do teto de 30%:** ele não reduz o valor dos itens, apenas zera o frete.
-4. **Erros de regra viram mensagens**, não exceções soltas: as classes lançam `ErroNegocio` e o `Marketplace` converte tudo em `{ ok, erros }`.
-5. **Menu "burro":** não tem regra de negócio; só lê o teclado e mostra a resposta. Por isso foi simples criar a interface web depois.
-6. **Regras num só lugar** (`src/config/regras.js`), para mudar alíquotas, comissões ou frete sem tocar nas classes.
-
----
-
-## 👥 Quem fez o quê
-
-> Preencham com os nomes e os links do GitHub do SQUAD.
-
-| Integrante | GitHub | Responsabilidade |
+| Integrante | GitHub | Responsabilidades no Módulo 2 |
 |---|---|---|
-| _Nome 1_ | [@usuario](https://github.com/usuario) | _ex.: `Pedido.js` e regras de cupom e frete_ |
-| _Nome 2_ | [@usuario](https://github.com/usuario) | _ex.: `Marketplace.js` e relatórios_ |
-| _Nome 3_ | [@usuario](https://github.com/usuario) | _ex.: schemas Zod e validadores de CPF/CNPJ_ |
-| _Nome 4_ | [@usuario](https://github.com/usuario) | _ex.: menu CLI, seed e README_ |
-
----
-
-## 📸 Prints do terminal
-
-> Adicionem aqui as capturas de tela do sistema funcionando. Sugestão: salvar as imagens na pasta `docs/` e referenciar assim: `![Resumo do pedido](docs/resumo-pedido.png)`.
-
-- Menu principal
-- Resumo do pedido de exemplo (total de R$ 193,00)
-- Erro de estoque insuficiente listando todos os itens
-- Relatório financeiro
+| **Ariely Paim** | [@ariely-paim](https://github.com/ariely-paim) | Diagnóstico do projeto herdado e validação do pedido de R$ 193,00 (#1); modelagem do DER e validação com o professor (#2); criação dos seeders com `bcrypt` e validação de reset limpo (#12); implementação dos relatórios SQL `/relatorios/faturamento` e `/relatorios/por-categoria` (#18). |
+| **Maria Julia** | [@MariajuliaBat](https://github.com/MariajuliaBat) | Diagnóstico do projeto herdado e teste de R$ 193,00 (#1); criação dos models Sequelize e configuração dos relacionamentos 1:1, 1:N e N:N (#10); implementação dos relatórios SQL `/relatorios/repasse` e `/relatorios/top-produtos` com controle de acesso por vendedor/admin (#19). |
+| **Jayane Cardoso** | [@jayane-c](https://github.com/jayane-c) | Diagnóstico do projeto herdado e teste de R$ 193,00 (#1); configuração do ambiente local com PGlite e `.env.example` (#3); criação das migrations reversíveis (`up` e `down`) sem `sequelize.sync()` (#11); documentação das 4 consultas SQL em `docs/queries.sql`, teste limpo do zero e fechamento do `README.md` (#20). |
+| **Azevaldo** | [@azevaldo](https://github.com/azevaldo) | Diagnóstico do projeto herdado e teste de R$ 193,00 (#1); correção de bugs e duplicações no código herdado (`clienteSchema.js`, arquivos de teste e `index.html`) (#7); implementação da confirmação e cancelamento de pedidos com controle de estoque "tudo ou nada" (#15); transação atômica com `sequelize.transaction` na confirmação (#23). |
+| **Matheus** | [@matheusgreg](https://github.com/matheusgreg) | Diagnóstico do projeto herdado e teste de R$ 193,00 (#1); implementação de `POST /pedidos/:id/cupons` e regras de desconto (validade, mínimos/máximos, cumulatividade, ordem e teto de 30%) (#14); QA e bateria final de testes locais e no Render com status codes `401/403/404/409` (#24). |
+| **Pedro** | [@Pedroaruana](https://github.com/Pedroaruana) | Diagnóstico do projeto herdado e teste de R$ 193,00 (#1); implementação das rotas e controllers de `POST /pedidos` e `GET /pedidos` (consulta por ID e restrições por dono/admin) (#13); QA e bateria final de testes no ambiente local e no Render (#24). |
+| **Daniel** | [@DanielSANFerreira](https://github.com/DanielSANFerreira) | Diagnóstico do projeto herdado e teste de R$ 193,00 (#1); criação dos middlewares de log, tratamento único de erros (`{"erros": [...]}`) e validação com Zod (#9); implementação das rotas e controllers de `POST/GET/DELETE /cupons` restritas a `admin` (#17); implementação de `/auth/registro`, `/auth/login` (`bcrypt` + JWT) e rate limiting (#21). |
+| **Alef** | [@alefbarrosdev-ctrl](https://github.com/alefbarrosdev-ctrl) | Estruturação das pastas em `src/` e configuração do servidor Express com Swagger `/docs` (#8); implementação das rotas e controllers CRUD de `/produtos` (`GET`, `POST`, `PUT`, `DELETE`) com validação Zod e regra de dono (#16); middlewares `401/403`, paginação/filtros, documentação completa no Swagger e publicação no Render com PostgreSQL persistente (#22). |
