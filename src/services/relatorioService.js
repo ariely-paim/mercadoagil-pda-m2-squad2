@@ -77,18 +77,24 @@ export const SQL_FATURAMENTO = `
   WHERE pe.status = 'confirmado'
 `;
 
+
 export const SQL_FATURAMENTO_POR_CATEGORIA = `
   SELECT
     c.id AS categoria_id,
     c.nome AS categoria,
-    COALESCE(SUM(i.quantidade * i.preco_unitario), 0)::numeric(10,2) AS valor_itens
-  FROM categorias c
-  LEFT JOIN produtos p ON p.categoria_id = c.id
-  LEFT JOIN itens_pedido i ON i.produto_id = p.id
-  LEFT JOIN pedidos pe ON pe.id = i.pedido_id AND pe.status = 'confirmado'
+    COALESCE(SUM(ip.quantidade * ip.preco_unitario), 0) AS valor_itens
+  FROM itens_pedido ip
+  INNER JOIN pedidos p
+    ON p.id = ip.pedido_id
+  INNER JOIN produtos pr
+    ON pr.id = ip.produto_id
+  INNER JOIN categorias c
+    ON c.id = pr.categoria_id
+  WHERE p.status = 'confirmado'
   GROUP BY c.id, c.nome
-  ORDER BY c.id ASC
+  ORDER BY valor_itens DESC;
 `;
+
 
 // Apenas admin pode ver o faturamento geral da plataforma
 export async function obterFaturamento({ papel } = {}) {
