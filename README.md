@@ -63,7 +63,7 @@ Este repositório é um **fork** do projeto desenvolvido no Módulo 1 por outro 
 
 ## Modelagem de dados (DER) e Normalização (3FN)
 
-![Diagrama Entidade-Relacionamento](docs/DER.png)
+![Diagrama Entidade-Relacionamento](docs/der.png)
 
 ### Normalização até a Terceira Forma Normal (3FN)
 
