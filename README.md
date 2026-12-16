@@ -126,13 +126,17 @@ npm run db:start
 npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 
-# 5. Inicie a API (ou use `node index.js` diretamente)
-npm run api
+# 5. Inicie a API M2
+npm start
+
+# Alternativa equivalente:
+# npm run api
 ```
 
 Após iniciar:
-- **API local:** `http://localhost:3000`
-- **Swagger local:** `http://localhost:3000/docs`
+- **API M2 local:** `http://localhost:3000`
+- **Swagger local:** `http://localhost:3000/docs/`
+- **Healthcheck:** `http://localhost:3000/health`
 
 Para testar o reset limpo do banco local do zero:
 ```bash
@@ -154,7 +158,7 @@ npx sequelize-cli db:seed:all
    - `GEMINI_API_KEY` = opcional.
 4. Configure os comandos de build e inicialização para que as migrations sejam aplicadas antes de subir o servidor:
    - **Build Command:** `npm install`
-   - **Start Command:** `npx sequelize-cli db:migrate && node index.js`
+   - **Start Command:** `npx sequelize-cli db:migrate && node src/server.js`
 5. Após o deploy concluir, valide `GET /health` e execute os testes ponta a ponta via `/docs`.
 
 ---
@@ -210,11 +214,12 @@ mercadoagil/
 │   ├── routes/              # Definição das rotas por recurso
 │   ├── schemas/             # Schemas de validação com Zod
 │   ├── services/            # Regras de negócio (pedidos, cupons, produtos, relatórios, IA)
-│   └── swagger/             # Especificação OpenAPI / Swagger UI
+│   ├── swagger/             # Especificação OpenAPI / Swagger UI
+│   └── server.js             # Ponto de entrada da API REST do Módulo 2
 ├── tests/                   # Testes automatizados
 ├── .env.example             # Modelo de variáveis de ambiente
 ├── .sequelizerc             # Caminhos do sequelize-cli
-├── index.js                 # Ponto de entrada da aplicação
+├── index.js                 # Ponto de entrada do CLI herdado do Módulo 1
 └── package.json
 ```
 
@@ -226,7 +231,8 @@ mercadoagil/
 - **Paginação e filtros em produtos (`GET /produtos`):** listagem implementada com `findAndCountAll`, `limit` e `offset` (`page` e `limit`), além de filtros por `categoria` e `busca` (com `Op.iLike`).
 - **Rate limiting nas rotas de autenticação:** middleware em memória em `src/middlewares/rateLimitMiddleware.js` aplicado a `/auth/registro` e `/auth/login` para limitar requisições por IP e retornar `429` quando o limite é excedido.
 - **Swagger interativo (`/docs`):** documentação completa da API utilizada também como ambiente de validação ponta a ponta em produção no Render.
-- **Recursos herdados do Módulo 1:** integração com Google Gemini (`ia-teste.js` / serviços de IA), CLI (`npm start`) e interface web (`npm run web`) preservados da base do projeto herdado.
+- **Recursos herdados do Módulo 1:** integração com Google Gemini (`ia-teste.js` / serviços de IA), CLI (`npm run cli`) e interface web legada (`npm run web`) preservados da base do projeto herdado. Esses recursos são independentes da API REST do Módulo 2.
+- **Inicialização da API M2:** `npm start` ou `npm run api`, ambos executando `src/server.js`.
 
 ---
 
