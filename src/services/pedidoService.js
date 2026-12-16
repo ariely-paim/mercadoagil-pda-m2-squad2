@@ -13,6 +13,7 @@ import {
   Cupom,
   ItemPedido,
   Pedido,
+  PedidoCupom,
   Produto,
 } from '../models/index.js';
 import { percentualDe, reaisParaCentavos } from '../utils/dinheiro.js';
@@ -171,7 +172,8 @@ export async function aplicarCupomAoPedido(
         },
       ],
       transaction,
-      lock: transaction.LOCK.UPDATE,
+      // Trava só a linha do pedido: FOR UPDATE não pode pegar o LEFT JOIN dos includes.
+      lock: { level: transaction.LOCK.UPDATE, of: Pedido },
     });
 
     if (!pedido) {
@@ -223,15 +225,13 @@ export async function aplicarCupomAoPedido(
       subtotalCentavos,
     });
 
-    await pedido.addCupom(cupom, {
-      transaction,
-    });
+    await PedidoCupom.create({ pedido_id: pedido.id, cupom_id: cupom.id }, { transaction });
 
     await transaction.commit();
 
     return buscarPedido(id, usuario);
   } catch (erro) {
-    await transaction.rollback();
+    if (!transaction.finished) await transaction.rollback();
     throw erro;
   }
 }
