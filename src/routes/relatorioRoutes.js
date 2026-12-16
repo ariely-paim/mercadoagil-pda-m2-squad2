@@ -1,10 +1,23 @@
 // Rotas de relatórios. Recebe qualquer router com .get (ex.: express.Router()), então não depende de framework.
 // Uso: app.use('/relatorios', montarRotasRelatorio(express.Router()));
-import { faturamento, porCategoria, repasse, topProdutos } from '../controllers/relatorioController.js';
-import { autenticar, exigirPapel } from '../middlewares/authMiddleware.js';
+
+import {
+  faturamento,
+  porCategoria,
+  repasse,
+  topProdutos,
+} from '../controllers/relatorioController.js';
+
+import {
+  autenticar,
+  exigirPapel,
+} from '../middlewares/authMiddleware.js';
+
+// Rotas de relatórios. Recebe qualquer router com .get (ex.: express.Router()).
+// Uso: app.use('/relatorios', montarRotasRelatorio(express.Router()));
 
 export function montarRotasRelatorio(router) {
-  // Todos os relatórios exigem login. O papel é checado rota a rota.
+  // Todos os relatórios exigem autenticação.
   router.use(autenticar);
 
   /**
@@ -23,7 +36,11 @@ export function montarRotasRelatorio(router) {
    *       401: { description: Sem login }
    *       403: { description: Papel sem permissão }
    */
-  router.get('/repasse', exigirPapel('vendedor', 'admin'), repasse);
+  router.get(
+    '/repasse',
+    exigirPapel('vendedor', 'admin'),
+    repasse,
+  );
 
   /**
    * @openapi
@@ -37,7 +54,11 @@ export function montarRotasRelatorio(router) {
    *       401: { description: Sem login }
    *       403: { description: Papel sem permissão }
    */
-  router.get('/top-produtos', exigirPapel('vendedor', 'admin'), topProdutos);
+  router.get(
+    '/top-produtos',
+    exigirPapel('vendedor', 'admin'),
+    topProdutos,
+  );
 
   /**
    * @openapi
@@ -51,7 +72,11 @@ export function montarRotasRelatorio(router) {
    *       401: { description: Sem login }
    *       403: { description: Apenas admin }
    */
-  router.get('/faturamento', exigirPapel('admin'), faturamento);
+  router.get(
+    '/faturamento',
+    exigirPapel('admin'),
+    faturamento,
+  );
 
   /**
    * @openapi
@@ -65,7 +90,11 @@ export function montarRotasRelatorio(router) {
    *       401: { description: Sem login }
    *       403: { description: Apenas admin }
    */
-  router.get('/por-categoria', exigirPapel('admin'), porCategoria);
+  router.get(
+    '/por-categoria',
+    exigirPapel('admin'),
+    porCategoria,
+  );
 
   return router;
 }

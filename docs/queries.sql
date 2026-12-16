@@ -48,3 +48,34 @@ WHERE pe.status = 'confirmado'                   -- só vendas confirmadas
 GROUP BY p.id, p.nome, c.nome, v.nome_loja       -- uma linha por produto
 ORDER BY total_vendido DESC, p.id                -- mais vendidos primeiro (p.id desempata)
 LIMIT 3;                                         -- apenas o top 3
+
+-- ---------------------------------------------------------------------
+-- 3) GET /relatorios/faturamento — faturamento geral da plataforma (admin)
+--    Obs.: não usa JOIN nem GROUP BY porque o valor final consolidado
+--    (já com eventuais descontos de cupom) está na própria tabela pedidos,
+--    evitando duplicação de valores ao cruzar com itens_pedido.
+-- ---------------------------------------------------------------------
+SELECT
+  COALESCE(SUM(pe.total), 0)::numeric(10,2) AS faturamento_total, -- soma total dos pedidos confirmados (0.00 se não houver)
+  COUNT(pe.id)::int AS quantidade_pedidos,                        -- quantidade de pedidos confirmados
+  COALESCE(ROUND(AVG(pe.total), 2), 0)::numeric(10,2) AS ticket_medio -- média de valor por pedido confirmado
+FROM pedidos pe
+WHERE pe.status = 'confirmado';                  -- contabiliza apenas pedidos efetivamente confirmados
+
+-- ---------------------------------------------------------------------
+-- 4) GET /relatorios/por-categoria — faturamento bruto por categoria (admin)
+--    Obs.: usa LEFT JOIN e filtra pe.status = 'confirmado' direto no ON
+--    (e não no WHERE) para que categorias sem vendas continuem aparecendo
+--    com valor 0.00 em vez de serem descartadas da listagem.
+-- ---------------------------------------------------------------------
+SELECT
+  c.id AS categoria_id,
+  c.nome AS categoria,
+  -- soma o valor bruto dos itens (antes de descontos), retornando 0.00 se não houver vendas
+  COALESCE(SUM(i.quantidade * i.preco_unitario), 0)::numeric(10,2) AS valor_itens
+FROM categorias c
+LEFT JOIN produtos p ON p.categoria_id = c.id                                  -- mantém todas as categorias, mesmo sem produtos
+LEFT JOIN itens_pedido i ON i.produto_id = p.id                                -- associa produtos aos itens vendidos
+LEFT JOIN pedidos pe ON pe.id = i.pedido_id AND pe.status = 'confirmado'       -- considera apenas pedidos confirmados sem excluir categorias vazias
+GROUP BY c.id, c.nome                                                          -- uma linha por categoria
+ORDER BY c.id ASC;                                                             -- ordena pelo id da categoria
