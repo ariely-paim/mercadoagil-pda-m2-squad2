@@ -4,7 +4,7 @@ import { pedidoSchema } from '../src/schemas/pedidoSchema.js'
 
 // Não precisa de banco ligado: as consultas dos models são trocadas por respostas falsas.
 process.env.DATABASE_URL ||= 'postgres://x:x@127.0.0.1:1/x'
-const { Cliente, Pedido, Produto, Cupom } = await import('../src/models/index.js')
+const { Cliente, Pedido, Produto, Cupom, PedidoCupom } = await import('../src/models/index.js')
 
 const {
   buscarPedido,
@@ -106,7 +106,6 @@ describe('pedidoService: aplicação de cupons', () => {
     total: '200.00',
     cupons,
     itens: [],
-    addCupom: mock.fn(async () => {}),
     get() {
       return {
         id: this.id,
@@ -133,17 +132,18 @@ describe('pedidoService: aplicação de cupons', () => {
     mock.method(Cliente, 'findOne', async () => clienteEncontrado)
     mock.method(Pedido, 'findByPk', async () => pedido)
     mock.method(Cupom, 'findOne', async () => cupom)
+    const gravar = mock.method(PedidoCupom, 'create', async () => ({})).mock
 
-    return { pedido, cupom, transacao }
+    return { pedido, cupom, transacao, gravar }
   }
 
   it('aplica um cupom válido ao pedido', async () => {
-    const { pedido, transacao } = prepararAplicacao()
+    const { transacao, gravar } = prepararAplicacao()
 
     await aplicarCupomAoPedido(5, 'DESCONTO10', cliente)
 
-    assert.equal(pedido.addCupom.mock.calls.length, 1)
-    assert.equal(pedido.addCupom.mock.calls[0].arguments[0].codigo, 'DESCONTO10')
+    assert.equal(gravar.calls.length, 1)
+    assert.deepEqual(gravar.calls[0].arguments[0], { pedido_id: 5, cupom_id: 1 })
     assert.equal(transacao.commit.mock.calls.length, 1)
     assert.equal(transacao.rollback.mock.calls.length, 0)
   })
@@ -162,7 +162,7 @@ describe('pedidoService: aplicação de cupons', () => {
 
   it('retorna 403 quando o pedido pertence a outro cliente', async () => {
     const pedido = criarPedidoComCupons({ clienteId: 99 })
-    const { transacao } = prepararAplicacao({ pedido })
+    const { transacao, gravar } = prepararAplicacao({ pedido })
 
     await assert.rejects(
       aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
@@ -170,7 +170,7 @@ describe('pedidoService: aplicação de cupons', () => {
     )
 
     assert.equal(transacao.rollback.mock.calls.length, 1)
-    assert.equal(pedido.addCupom.mock.calls.length, 0)
+    assert.equal(gravar.calls.length, 0)
   })
 
   it('retorna 404 quando o pedido não existe', async () => {
@@ -186,28 +186,28 @@ describe('pedidoService: aplicação de cupons', () => {
 
   it('não permite aplicar cupom a pedido já confirmado', async () => {
   const pedido = criarPedidoComCupons({ status: 'confirmado' })
-  const { transacao } = prepararAplicacao({ pedido })
+  const { transacao, gravar } = prepararAplicacao({ pedido })
 
   await assert.rejects(
     aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
     comErro(400, /só é possível aplicar cupons em pedidos abertos/i)
   )
 
-  assert.equal(pedido.addCupom.mock.calls.length, 0)
+  assert.equal(gravar.calls.length, 0)
   assert.equal(transacao.rollback.mock.calls.length, 1)
 })
 
   it('não permite aplicar o mesmo cupom duas vezes', async () => {
     const cupomExistente = criarCupom()
     const pedido = criarPedidoComCupons({ cupons: [cupomExistente] })
-    const { transacao } = prepararAplicacao({ pedido })
+    const { transacao, gravar } = prepararAplicacao({ pedido })
 
     await assert.rejects(
       aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
       comErro(409, /já foi aplicado neste pedido/i)
     )
 
-    assert.equal(pedido.addCupom.mock.calls.length, 0)
+    assert.equal(gravar.calls.length, 0)
     assert.equal(transacao.rollback.mock.calls.length, 1)
   })
 
@@ -218,14 +218,14 @@ describe('pedidoService: aplicação de cupons', () => {
     ]
 
     const pedido = criarPedidoComCupons({ cupons })
-    const { transacao } = prepararAplicacao({ pedido })
+    const { transacao, gravar } = prepararAplicacao({ pedido })
 
     await assert.rejects(
       aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
       comErro(409, /máximo|limite|dois|2/i)
     )
 
-    assert.equal(pedido.addCupom.mock.calls.length, 0)
+    assert.equal(gravar.calls.length, 0)
     assert.equal(transacao.rollback.mock.calls.length, 1)
   })
 
@@ -240,14 +240,14 @@ describe('pedidoService: aplicação de cupons', () => {
       cupons: [cupomExistente]
     })
 
-    const { transacao } = prepararAplicacao({ pedido })
+    const { transacao, gravar } = prepararAplicacao({ pedido })
 
     await assert.rejects(
       aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
       comErro(409, /cumulativ|compatível|incompatível/i)
     )
 
-    assert.equal(pedido.addCupom.mock.calls.length, 0)
+    assert.equal(gravar.calls.length, 0)
     assert.equal(transacao.rollback.mock.calls.length, 1)
   })
 
@@ -259,25 +259,24 @@ describe('pedidoService: aplicação de cupons', () => {
       valor_minimo: '100.00'
     })
 
-    const { transacao } = prepararAplicacao({ pedido, cupom })
+    const { transacao, gravar } = prepararAplicacao({ pedido, cupom })
 
     await assert.rejects(
       aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
       comErro(409, /mínimo|subtotal/i)
     )
 
-    assert.equal(pedido.addCupom.mock.calls.length, 0)
+    assert.equal(gravar.calls.length, 0)
     assert.equal(transacao.rollback.mock.calls.length, 1)
   })
 
   it('desfaz a transação quando ocorre uma falha na associação', async () => {
     const pedido = criarPedidoComCupons()
 
-    pedido.addCupom = mock.fn(async () => {
+    const { transacao } = prepararAplicacao({ pedido })
+    mock.method(PedidoCupom, 'create', async () => {
       throw new Error('Falha simulada na associação')
     })
-
-    const { transacao } = prepararAplicacao({ pedido })
 
     await assert.rejects(
       aplicarCupomAoPedido(5, 'DESCONTO10', cliente),
