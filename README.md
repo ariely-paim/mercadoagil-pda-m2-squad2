@@ -69,6 +69,12 @@ Este repositório é um **fork** do projeto desenvolvido no Módulo 1 por outro 
 
 O banco relacional foi modelado com **9 tabelas** (`usuarios`, `clientes`, `vendedores`, `categorias`, `produtos`, `pedidos`, `cupons`, `itens_pedido` e `pedidos_cupons`) seguindo até a **Terceira Forma Normal (3FN)** e contemplando relacionamentos **1:1** (`usuarios` com `clientes` e `vendedores`), **1:N** (`clientes` -> `pedidos`, `vendedores` -> `produtos`, `categorias` -> `produtos`) e **N:N** (`pedidos` <-> `produtos` via `itens_pedido` e `pedidos` <-> `cupons` via `pedidos_cupons`). Na **1FN**, os campos são atômicos e múltiplos itens ou cupons por pedido ficam isolados em tabelas intermediárias; na **2FN**, todos os atributos não-chave dependem integralmente da chave primária de cada tabela; e na **3FN**, eliminamos dependências transitivas ao manter `categorias` como uma tabela própria (com `nome`, `aliquota` e `comissao`), em vez de repetir texto e regras da categoria em cada linha de `produtos` — o que evita redundância e anomalias de atualização caso uma alíquota ou comissão seja alterada. Além disso, `itens_pedido` armazena `preco_unitario` no momento da compra para preservar o histórico financeiro exato daquele pedido mesmo que o preço do produto seja atualizado posteriormente no catálogo, enquanto os consolidados financeiros são calculados sob demanda via SQL apenas sobre pedidos confirmados.
 
+### Valores permitidos nos tipos ENUM (`E`)
+- `papel_usuario`: `cliente`, `vendedor`, `admin`
+- `regiao_cliente`: `Norte`, `Nordeste`, `Centro-Oeste`, `Sudeste`, `Sul`
+- `status_pedido`: `aberto`, `confirmado`, `cancelado`
+- `tipo_cupom`: `percentual`, `fixo`, `frete`
+
 ---
 
 ## Decisões técnicas e arquiteturais do SQUAD
@@ -120,7 +126,7 @@ npm run db:start
 npx sequelize-cli db:migrate
 npx sequelize-cli db:seed:all
 
-# 5. Inicie a API
+# 5. Inicie a API (ou use `node index.js` diretamente)
 npm run api
 ```
 
@@ -190,7 +196,7 @@ As 4 consultas SQL dos relatórios estão documentadas e comentadas em **`docs/q
 mercadoagil/
 ├── config/                  # Configuração de conexão para o sequelize-cli
 ├── docs/
-│   ├── DER.png              # Diagrama Entidade-Relacionamento
+│   ├── der.png              # Diagrama Entidade-Relacionamento
 │   ├── decisoes-banco.md    # Comparativo Relacional vs. NoSQL vs. Busca Semântica
 │   ├── diagnostico.md       # Diagnóstico inicial do código herdado do M1
 │   └── queries.sql          # Consultas SQL comentadas dos 4 relatórios
