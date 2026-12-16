@@ -3,9 +3,11 @@ import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './swagger/index.js';
 import routes from './routes/index.js';
+import { registrarRequisicao } from './middlewares/loggerMiddleware.js';
 import { rotaNaoEncontrada, tratarErros } from './middlewares/errorMiddleware.js';
 
 const app = express();
+app.use(registrarRequisicao);
 app.use(cors());
 app.use(express.json());
 
