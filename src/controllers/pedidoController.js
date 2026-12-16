@@ -4,6 +4,7 @@ import {
   confirmarPedido,
   criarPedido,
   listarPedidos,
+  aplicarCupomAoPedido,
 } from '../services/pedidoService.js';
 
 export const criar = async (req, res, next) => {
@@ -47,5 +48,19 @@ export async function cancelar(req, res, next) {
     return res.status(200).json(resultado);
   } catch (err) {
     return next(err);
+  }
+}
+
+export async function aplicarCupom(req, res, next) {
+  try {
+    const pedido = await aplicarCupomAoPedido(
+      req.params.id,
+      req.body.codigo,
+      req.usuario,
+    );
+
+    return res.status(200).json(pedido);
+  } catch (erro) {
+    return next(erro);
   }
 }

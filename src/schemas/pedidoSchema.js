@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 const inteiroPositivo = (campo) =>
   z.coerce
@@ -17,5 +17,13 @@ export const pedidoSchema = z.object({
       { message: 'Informe a lista de itens do pedido.' },
     )
     .min(1, 'O pedido precisa ter pelo menos um item.'),
+})
+
+export const aplicarCupomSchema = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .min(1, 'Informe o código do cupom.')
+    .max(50, 'O código do cupom deve ter no máximo 50 caracteres.')
 })
 
